@@ -9,7 +9,13 @@
   } from '../lib/api';
   import ItineraryResults from '../lib/ItineraryResults.svelte';
   import PlacePicker from '../lib/PlacePicker.svelte';
-  import TimeChooser, { sameSchedule, toSchedule, type TimeMode, type TimeValue } from '../lib/TimeChooser.svelte';
+  import TimeChooser, {
+    sameSchedule,
+    toSchedule,
+    type Margin,
+    type TimeMode,
+    type TimeValue,
+  } from '../lib/TimeChooser.svelte';
 
   let {
     initial,
@@ -24,6 +30,7 @@
   let destination = $state<Place | null>(initial.to);
   // svelte-ignore state_referenced_locally
   let mode = $state<TimeMode>(initial.mode);
+  let margin = $state<Margin>(0);
   // svelte-ignore state_referenced_locally
   let time = $state<TimeValue>(initial.time);
 
@@ -115,14 +122,14 @@
     </button>
     <PlacePicker label="Arrivée" bind:place={destination} autofocus={!!origin && !destination} />
   </div>
-  <TimeChooser bind:mode bind:value={time} />
+  <TimeChooser bind:mode bind:value={time} bind:margin />
   {#if origin && destination && origin.id === destination.id}
     <p class="hint error">Choisissez deux lieux différents.</p>
   {/if}
 </section>
 
 {#if ready && origin && destination}
-  <ItineraryResults from={origin.id} to={destination.id} {mode} {time} />
+  <ItineraryResults from={origin.id} to={destination.id} {mode} {time} {margin} />
 
   <form class="card save" onsubmit={save}>
     {#if usesPosition}

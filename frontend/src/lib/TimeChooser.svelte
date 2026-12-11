@@ -21,6 +21,34 @@
   export const toSchedule = (mode: TimeMode, value: TimeValue): Schedule =>
     mode === 'now' ? { mode, date: null, time: null } : { mode, date: value.date || null, time: value.time || null };
 
+  /** Marge ajoutée au calcul : partir N min plus tard, ou arriver N min plus tôt. */
+  export type Margin = 0 | 5 | 10;
+  export const MARGINS: Margin[] = [0, 5, 10];
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  /**
+   * Horaire envoyé au calculateur, marge comprise. Sans marge, la date et l'heure sont
+   * transmises telles quelles (l'API complète). Avec marge, on résout l'horaire de base
+   * (mêmes règles que l'API : vide = maintenant, heure seule passée = demain) puis on décale.
+   */
+  export function effectiveTime(mode: TimeMode, value: TimeValue, margin: Margin): TimeValue | null {
+    if (!margin) return mode === 'now' ? null : value;
+    const now = new Date();
+    let base = now;
+    if (mode !== 'now' && (value.date || value.time)) {
+      const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const hhmm = value.time || `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      base = new Date(`${value.date || today}T${hhmm}:00`);
+      if (!value.date && value.time && base < new Date(now.getTime() - 60_000)) base.setDate(base.getDate() + 1);
+    }
+    const shifted = new Date(base.getTime() + (mode === 'arrival' ? -margin : margin) * 60_000);
+    return {
+      date: `${shifted.getFullYear()}-${pad(shifted.getMonth() + 1)}-${pad(shifted.getDate())}`,
+      time: `${pad(shifted.getHours())}:${pad(shifted.getMinutes())}`,
+    };
+  }
+
   export const sameSchedule = (a: Schedule, b: Schedule) => a.mode === b.mode && a.date === b.date && a.time === b.time;
 
   /** Lit les paramètres d'URL (`date`, `time`, ou l'ancien `when` = AAAA-MM-JJTHH:MM). */
@@ -38,7 +66,8 @@
   let {
     mode = $bindable('now'),
     value = $bindable(emptyTime()),
-  }: { mode?: TimeMode; value?: TimeValue } = $props();
+    margin = $bindable(0),
+  }: { mode?: TimeMode; value?: TimeValue; margin?: Margin } = $props();
 
   // Brouillons : la valeur n'est transmise qu'à la validation d'un champ (événement change),
   // pour ne pas lancer un calcul (et consommer le quota) à chaque chiffre tapé
@@ -88,6 +117,10 @@
     const hour = value.time ? `à ${value.time.replace(':', 'h')}` : "à l'heure actuelle";
     return `${verb} ${day} ${hour}`;
   });
+
+  const marginHint = $derived(
+    !margin ? null : mode === 'arrival' ? `Arrivée ${margin} min plus tôt` : `Départ ${margin} min plus tard`,
+  );
 </script>
 
 <div class="chooser">
@@ -120,6 +153,18 @@
     </div>
     <p class="summary">{summary}</p>
   {/if}
+
+  <div class="margin">
+    <span>Marge</span>
+    <div class="segmented" role="radiogroup" aria-label="Marge">
+      {#each MARGINS as m (m)}
+        <button type="button" role="radio" aria-checked={margin === m} class:on={margin === m} onclick={() => (margin = m)}>
+          {m ? `+${m} min` : 'Aucune'}
+        </button>
+      {/each}
+    </div>
+    {#if marginHint}<small>{marginHint}</small>{/if}
+  </div>
 </div>
 
 <style>
@@ -150,6 +195,18 @@
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--shadow);
+  }
+  .margin {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .margin small {
+    font-weight: 400;
+    color: var(--muted);
   }
   .fields {
     display: flex;

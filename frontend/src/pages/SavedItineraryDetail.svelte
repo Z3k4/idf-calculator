@@ -15,6 +15,7 @@
     fromSchedule,
     sameSchedule,
     toSchedule,
+    type Margin,
     type TimeMode,
     type TimeValue,
   } from '../lib/TimeChooser.svelte';
@@ -24,6 +25,7 @@
   let itinerary = $state<SavedItinerary | null>(null);
   let notFound = $state(false);
   let mode = $state<TimeMode>('now');
+  let margin = $state<Margin>(0);
   let time = $state<TimeValue>(emptyTime());
   let editing = $state(false);
   let draftName = $state('');
@@ -146,7 +148,7 @@
       <li><span class="dot"></span><strong>{itinerary.origin.name}</strong></li>
       <li><span class="dot end"></span><strong>{itinerary.destination.name}</strong></li>
     </ol>
-    <TimeChooser bind:mode bind:value={time} />
+    <TimeChooser bind:mode bind:value={time} bind:margin />
     {#if scheduleChanged}
       <div class="schedule-bar">
         <span>Horaire modifié</span>
@@ -165,7 +167,7 @@
     {/if}
   </section>
 
-  <ItineraryResults from={itinerary.origin.id} to={itinerary.destination.id} {mode} {time} />
+  <ItineraryResults from={itinerary.origin.id} to={itinerary.destination.id} {mode} {time} {margin} />
 
   <div class="actions">
     <a href={plannerLink(itinerary, true)}>⇄ Itinéraire retour</a>

@@ -1,10 +1,16 @@
 <script lang="ts">
   import { getItineraries, type ItinerariesResponse } from './api';
   import ItineraryCard from './ItineraryCard.svelte';
-  import type { TimeMode, TimeValue } from './TimeChooser.svelte';
+  import { effectiveTime, type Margin, type TimeMode, type TimeValue } from './TimeChooser.svelte';
 
   // Pas de rafraîchissement périodique : le quota de l'API itinéraire IDFM est limité
-  let { from, to, mode, time }: { from: string; to: string; mode: TimeMode; time: TimeValue } = $props();
+  let {
+    from,
+    to,
+    mode,
+    time,
+    margin = 0,
+  }: { from: string; to: string; mode: TimeMode; time: TimeValue; margin?: Margin } = $props();
 
   let data = $state<ItinerariesResponse | null>(null);
   let error = $state<string | null>(null);
@@ -13,12 +19,13 @@
   let refreshKey = $state(0);
 
   $effect(() => {
-    const [f, t, m, w] = [from, to, mode, time];
+    const [f, t, m] = [from, to, mode];
+    const w = effectiveTime(m, time, margin);
     refreshKey;
     let stale = false;
     loading = true;
     error = null;
-    getItineraries(f, t, m === 'now' ? {} : { date: w.date, time: w.time, represents: m })
+    getItineraries(f, t, w ? { date: w.date, time: w.time, represents: m === 'arrival' ? 'arrival' : 'departure' } : {})
       .then((res) => {
         if (stale) return;
         data = res;
